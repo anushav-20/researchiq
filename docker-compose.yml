@@ -1,0 +1,37 @@
+# API + Streamlit UI:   docker compose up --build
+#   UI -> http://localhost:8501      API -> http://localhost:8000/docs
+# ChromaDB runs embedded in the API container and persists to the riq_data volume.
+services:
+  api:
+    build:
+      context: .
+      args:
+        WITH_MODELS: ${WITH_MODELS:-0}   # WITH_MODELS=1 docker compose up --build  -> BGE embeddings + reranker
+    environment:
+      RIQ_DATA_DIR: /data
+      RIQ_CHROMA_PATH: /data/chroma
+      RIQ_EMBEDDING_BACKEND: ${RIQ_EMBEDDING_BACKEND:-auto}
+      RIQ_RERANKER_BACKEND: ${RIQ_RERANKER_BACKEND:-auto}
+      RIQ_LLM_BACKEND: ${RIQ_LLM_BACKEND:-auto}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      RIQ_OLLAMA_URL: ${RIQ_OLLAMA_URL:-http://host.docker.internal:11434}
+      RIQ_API_KEY: ${RIQ_API_KEY:-}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: [riq_data:/data]
+    ports: ["8000:8000"]
+
+  ui:
+    build:
+      context: .
+      args:
+        WITH_MODELS: "0"
+    command: ["streamlit", "run", "src/researchiq/ui/streamlit_app.py", "--server.port=8501", "--server.address=0.0.0.0", "--server.headless=true"]
+    environment:
+      RIQ_API_URL: http://api:8000
+      RIQ_API_KEY: ${RIQ_API_KEY:-}
+    ports: ["8501:8501"]
+    depends_on: [api]
+
+volumes:
+  riq_data:
